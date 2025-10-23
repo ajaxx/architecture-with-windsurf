@@ -1,0 +1,250 @@
+{
+  "dataId": "CUST-12345678-v1",
+  "canonicalData": {
+    "customer": {
+      "id": "CUST-12345678",
+      "email": "john.doe@example.com",
+      "fullName": "John Doe",
+      "phone": "+12025551234",
+      "address": {
+        "street": "123 Main St",
+        "city": "Washington",
+        "state": "DC",
+        "postalCode": "20001",
+        "country": "US"
+      },
+      "customerType": "individual",
+      "status": "active",
+      "createdAt": "2025-10-21T21:47:00Z",
+      "updatedAt": "2025-10-21T21:47:00Z"
+    }
+  },
+  "lineage": {
+    "source": {
+      "providerId": "crm-api-v1",
+      "providerName": "CRM REST API",
+      "providerType": "rest-api",
+      "sourceSystem": "api.crm.example.com",
+      "sourceEndpoint": "/api/v1/customers/12345",
+      "sourceTimestamp": "2025-10-21T21:46:55Z",
+      "sourceVersion": "1.0"
+    },
+    "ingestion": {
+      "ingestionId": "ing-2025102121470001",
+      "ingestionTimestamp": "2025-10-21T21:47:00Z",
+      "ingestionMethod": "scheduled-pull",
+      "ingestionSchedule": "0 */6 * * *",
+      "transportType": "http",
+      "dataFormat": "json",
+      "rawDataSize": 512,
+      "processingDuration": 245
+    },
+    "transformation": {
+      "schemaMapping": {
+        "mappingId": "crm-to-canonical-v1.2",
+        "mappingVersion": "1.2.0",
+        "fieldMappings": [
+          {
+            "targetField": "customer.id",
+            "sourceField": "customer_id",
+            "transform": "prefix",
+            "transformParams": {
+              "prefix": "CUST-",
+              "padding": 8
+            }
+          },
+          {
+            "targetField": "customer.email",
+            "sourceField": "email_address",
+            "transform": "lowercase"
+          },
+          {
+            "targetField": "customer.fullName",
+            "sourceFields": ["first_name", "last_name"],
+            "transform": "concat",
+            "transformParams": {
+              "separator": " "
+            }
+          },
+          {
+            "targetField": "customer.phone",
+            "sourceField": "phone_number",
+            "transform": "formatPhone",
+            "transformParams": {
+              "format": "E.164"
+            }
+          },
+          {
+            "targetField": "customer.address",
+            "sourceField": "primary_address",
+            "transform": "mapObject",
+            "transformParams": {
+              "fieldMappings": {
+                "street": "street_address",
+                "city": "city",
+                "state": "state_code",
+                "postalCode": "zip_code",
+                "country": "country_code"
+              }
+            }
+          },
+          {
+            "targetField": "customer.customerType",
+            "sourceField": "type",
+            "transform": "mapValue",
+            "transformParams": {
+              "mapping": {
+                "I": "individual",
+                "B": "business"
+              }
+            }
+          },
+          {
+            "targetField": "customer.status",
+            "sourceField": "account_status",
+            "transform": "mapValue",
+            "transformParams": {
+              "mapping": {
+                "A": "active",
+                "I": "inactive",
+                "S": "suspended"
+              }
+            }
+          }
+        ]
+      },
+      "transformationRules": [
+        {
+          "ruleId": "normalize-email",
+          "field": "customer.email",
+          "type": "normalize",
+          "operation": "lowercase",
+          "appliedAt": "2025-10-21T21:47:00.123Z"
+        },
+        {
+          "ruleId": "format-phone",
+          "field": "customer.phone",
+          "type": "normalize",
+          "operation": "formatPhone",
+          "params": {
+            "format": "E.164"
+          },
+          "appliedAt": "2025-10-21T21:47:00.145Z"
+        },
+        {
+          "ruleId": "validate-country-code",
+          "field": "customer.address.country",
+          "type": "validation",
+          "operation": "validateISO3166",
+          "appliedAt": "2025-10-21T21:47:00.167Z"
+        }
+      ],
+      "processingTimestamp": "2025-10-21T21:47:00.245Z",
+      "transformationSteps": [
+        {
+          "stepNumber": 1,
+          "stepType": "schema-mapping",
+          "operation": "apply-field-mappings",
+          "timestamp": "2025-10-21T21:47:00.050Z",
+          "duration": 23,
+          "inputFields": 12,
+          "outputFields": 10
+        },
+        {
+          "stepNumber": 2,
+          "stepType": "transformation",
+          "operation": "apply-transformation-rules",
+          "timestamp": "2025-10-21T21:47:00.073Z",
+          "duration": 45,
+          "rulesApplied": 3
+        },
+        {
+          "stepNumber": 3,
+          "stepType": "enrichment",
+          "operation": "add-lineage-metadata",
+          "timestamp": "2025-10-21T21:47:00.118Z",
+          "duration": 12
+        },
+        {
+          "stepNumber": 4,
+          "stepType": "validation",
+          "operation": "validate-canonical-schema",
+          "timestamp": "2025-10-21T21:47:00.130Z",
+          "duration": 115,
+          "validationsPassed": 18,
+          "validationsFailed": 0
+        }
+      ]
+    },
+    "quality": {
+      "validationStatus": "passed",
+      "completeness": 0.95,
+      "accuracy": 0.98,
+      "consistency": 1.0,
+      "timeliness": 0.99,
+      "qualityScore": 0.98,
+      "issues": [],
+      "warnings": [
+        {
+          "field": "customer.dateOfBirth",
+          "message": "Optional field not provided by source",
+          "severity": "low"
+        }
+      ],
+      "metrics": {
+        "fieldsProvided": 10,
+        "fieldsRequired": 8,
+        "fieldsOptional": 5,
+        "fieldsMissing": 1,
+        "fieldsTransformed": 7,
+        "fieldsValidated": 10
+      }
+    },
+    "version": {
+      "schemaVersion": "canonical-v1.0.0",
+      "dataVersion": 1,
+      "previousVersion": null,
+      "versionTimestamp": "2025-10-21T21:47:00.245Z"
+    },
+    "audit": {
+      "createdBy": "provider-adapter-crm-api-v1",
+      "createdAt": "2025-10-21T21:47:00.245Z",
+      "modifiedBy": null,
+      "modifiedAt": null,
+      "processingNode": "ingestion-worker-03",
+      "processingRegion": "us-east-1"
+    },
+    "originalData": {
+      "customer_id": "12345",
+      "email_address": "JOHN.DOE@EXAMPLE.COM",
+      "first_name": "John",
+      "last_name": "Doe",
+      "phone_number": "202-555-1234",
+      "primary_address": {
+        "street_address": "123 Main St",
+        "city": "Washington",
+        "state_code": "DC",
+        "zip_code": "20001",
+        "country_code": "US"
+      },
+      "type": "I",
+      "account_status": "A",
+      "created_date": "2025-10-21T21:46:55Z",
+      "last_updated": "2025-10-21T21:46:55Z",
+      "loyalty_points": 1250,
+      "marketing_opt_in": true
+    }
+  },
+  "metadata": {
+    "recordId": "canonical-customer-12345678",
+    "recordType": "customer",
+    "recordVersion": 1,
+    "createdAt": "2025-10-21T21:47:00.245Z",
+    "expiresAt": null,
+    "tags": [
+      "crm-source",
+      "individual-customer",
+      "active-customer"
+    ]
+  }
+}

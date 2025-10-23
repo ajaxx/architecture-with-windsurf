@@ -1,0 +1,219 @@
+{
+  "mappingId": "crm-to-canonical-v1.2",
+  "mappingName": "CRM API to Canonical Customer Mapping",
+  "version": "1.2.0",
+  "sourceProvider": {
+    "providerId": "crm-api-v1",
+    "providerName": "CRM REST API",
+    "schemaVersion": "2.3.0"
+  },
+  "targetSchema": {
+    "schemaId": "canonical-v1",
+    "schemaVersion": "1.0.0",
+    "domain": "customer"
+  },
+  "fieldMappings": [
+    {
+      "mappingId": "map-001",
+      "targetField": "customer.id",
+      "mappingType": "computed",
+      "sourceFields": ["customer_id"],
+      "transform": "prefix",
+      "transformParams": {
+        "prefix": "CUST-",
+        "padding": 8,
+        "paddingChar": "0"
+      },
+      "required": true,
+      "description": "Convert numeric customer ID to canonical format with CUST- prefix"
+    },
+    {
+      "mappingId": "map-002",
+      "targetField": "customer.email",
+      "mappingType": "direct",
+      "sourceFields": ["email_address"],
+      "transform": "lowercase",
+      "required": true,
+      "description": "Map email address with lowercase normalization"
+    },
+    {
+      "mappingId": "map-003",
+      "targetField": "customer.fullName",
+      "mappingType": "computed",
+      "sourceFields": ["first_name", "last_name"],
+      "transform": "concat",
+      "transformParams": {
+        "separator": " ",
+        "trimWhitespace": true
+      },
+      "required": true,
+      "description": "Combine first and last name into full name"
+    },
+    {
+      "mappingId": "map-004",
+      "targetField": "customer.phone",
+      "mappingType": "direct",
+      "sourceFields": ["phone_number"],
+      "transform": "formatPhone",
+      "transformParams": {
+        "format": "E.164",
+        "defaultCountryCode": "+1"
+      },
+      "required": false,
+      "description": "Format phone number to E.164 standard"
+    },
+    {
+      "mappingId": "map-005",
+      "targetField": "customer.dateOfBirth",
+      "mappingType": "direct",
+      "sourceFields": ["birth_date"],
+      "transform": "parseDate",
+      "transformParams": {
+        "sourceFormat": "MM/DD/YYYY",
+        "targetFormat": "YYYY-MM-DD"
+      },
+      "required": false,
+      "description": "Parse and convert date of birth"
+    },
+    {
+      "mappingId": "map-006",
+      "targetField": "customer.address",
+      "mappingType": "nested",
+      "sourceFields": ["primary_address"],
+      "transform": "mapObject",
+      "transformParams": {
+        "fieldMappings": {
+          "street": "street_address",
+          "city": "city",
+          "state": "state_code",
+          "postalCode": "zip_code",
+          "country": "country_code"
+        }
+      },
+      "required": false,
+      "description": "Map nested address object"
+    },
+    {
+      "mappingId": "map-007",
+      "targetField": "customer.customerType",
+      "mappingType": "lookup",
+      "sourceFields": ["type"],
+      "transform": "mapValue",
+      "transformParams": {
+        "mapping": {
+          "I": "individual",
+          "B": "business"
+        },
+        "defaultValue": "individual"
+      },
+      "required": true,
+      "description": "Map customer type code to canonical enum"
+    },
+    {
+      "mappingId": "map-008",
+      "targetField": "customer.status",
+      "mappingType": "lookup",
+      "sourceFields": ["account_status"],
+      "transform": "mapValue",
+      "transformParams": {
+        "mapping": {
+          "A": "active",
+          "I": "inactive",
+          "S": "suspended",
+          "C": "inactive"
+        },
+        "defaultValue": "inactive"
+      },
+      "required": true,
+      "description": "Map account status code to canonical enum"
+    },
+    {
+      "mappingId": "map-009",
+      "targetField": "customer.createdAt",
+      "mappingType": "direct",
+      "sourceFields": ["created_date"],
+      "transform": "parseDateTime",
+      "transformParams": {
+        "sourceFormat": "ISO8601",
+        "targetFormat": "ISO8601",
+        "timezone": "UTC"
+      },
+      "required": true,
+      "description": "Map creation timestamp"
+    },
+    {
+      "mappingId": "map-010",
+      "targetField": "customer.updatedAt",
+      "mappingType": "direct",
+      "sourceFields": ["last_updated"],
+      "transform": "parseDateTime",
+      "transformParams": {
+        "sourceFormat": "ISO8601",
+        "targetFormat": "ISO8601",
+        "timezone": "UTC"
+      },
+      "required": true,
+      "description": "Map last update timestamp"
+    }
+  ],
+  "conditionalMappings": [
+    {
+      "condition": {
+        "field": "type",
+        "operator": "equals",
+        "value": "B"
+      },
+      "mappings": [
+        {
+          "targetField": "customer.businessName",
+          "sourceFields": ["company_name"],
+          "mappingType": "direct"
+        },
+        {
+          "targetField": "customer.taxId",
+          "sourceFields": ["tax_identification_number"],
+          "mappingType": "direct"
+        }
+      ],
+      "description": "Additional mappings for business customers"
+    }
+  ],
+  "unmappedSourceFields": [
+    "loyalty_points",
+    "marketing_opt_in",
+    "last_login",
+    "preferred_language"
+  ],
+  "validationRules": [
+    {
+      "ruleId": "val-001",
+      "field": "customer.email",
+      "type": "format",
+      "validation": "email",
+      "errorMessage": "Invalid email format"
+    },
+    {
+      "ruleId": "val-002",
+      "field": "customer.phone",
+      "type": "format",
+      "validation": "E.164",
+      "errorMessage": "Invalid phone number format"
+    },
+    {
+      "ruleId": "val-003",
+      "field": "customer.address.country",
+      "type": "enum",
+      "validation": "ISO-3166-alpha-2",
+      "errorMessage": "Invalid country code"
+    }
+  ],
+  "metadata": {
+    "createdBy": "data-architect",
+    "createdAt": "2025-09-15T10:00:00Z",
+    "lastModifiedBy": "data-architect",
+    "lastModifiedAt": "2025-10-01T14:30:00Z",
+    "status": "active",
+    "testCoverage": 0.95,
+    "documentation": "https://docs.example.com/mappings/crm-to-canonical"
+  }
+}

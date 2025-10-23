@@ -1,0 +1,261 @@
+{
+  "providerId": "crm-api-v1",
+  "providerName": "CRM REST API Provider",
+  "providerType": "rest-api",
+  "version": "1.0.0",
+  "enabled": true,
+  "description": "Integration with CRM system REST API for customer data",
+  "connection": {
+    "endpoint": "https://api.crm.example.com/v1",
+    "baseUrl": "https://api.crm.example.com",
+    "apiVersion": "v1",
+    "protocol": "https",
+    "port": 443,
+    "timeout": 30000,
+    "keepAlive": true,
+    "maxConnections": 10,
+    "authentication": {
+      "type": "oauth2",
+      "oauth2Config": {
+        "grantType": "client_credentials",
+        "tokenEndpoint": "https://auth.crm.example.com/oauth/token",
+        "clientId": "${CRM_CLIENT_ID}",
+        "clientSecret": "${CRM_CLIENT_SECRET}",
+        "scope": "customer:read",
+        "tokenRefreshBuffer": 300
+      }
+    },
+    "headers": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "User-Agent": "DataIntegrationLayer/1.0"
+    },
+    "retryPolicy": {
+      "enabled": true,
+      "maxRetries": 3,
+      "initialDelay": 1000,
+      "maxDelay": 10000,
+      "backoffMultiplier": 2,
+      "retryableStatusCodes": [408, 429, 500, 502, 503, 504],
+      "retryableErrors": ["TIMEOUT", "CONNECTION_ERROR", "DNS_ERROR"]
+    },
+    "circuitBreaker": {
+      "enabled": true,
+      "failureThreshold": 5,
+      "successThreshold": 2,
+      "timeout": 60000,
+      "halfOpenRequests": 3
+    },
+    "rateLimiting": {
+      "enabled": true,
+      "requestsPerSecond": 10,
+      "requestsPerMinute": 500,
+      "requestsPerHour": 10000,
+      "burstSize": 20
+    }
+  },
+  "dataSource": {
+    "endpoints": [
+      {
+        "name": "customers",
+        "path": "/customers",
+        "method": "GET",
+        "description": "Retrieve customer list",
+        "pagination": {
+          "type": "offset",
+          "pageSize": 100,
+          "maxPageSize": 500,
+          "parameters": {
+            "offset": "offset",
+            "limit": "limit"
+          }
+        }
+      },
+      {
+        "name": "customer-by-id",
+        "path": "/customers/{id}",
+        "method": "GET",
+        "description": "Retrieve single customer by ID",
+        "parameters": {
+          "id": {
+            "type": "path",
+            "required": true
+          }
+        }
+      },
+      {
+        "name": "customers-updated",
+        "path": "/customers",
+        "method": "GET",
+        "description": "Retrieve customers updated since timestamp",
+        "parameters": {
+          "updatedSince": {
+            "type": "query",
+            "required": false,
+            "format": "ISO8601"
+          }
+        }
+      }
+    ],
+    "dataFormat": "json",
+    "compression": "gzip",
+    "encoding": "utf-8"
+  },
+  "schema": {
+    "schemaType": "provider-specific",
+    "schemaVersion": "2.3.0",
+    "schemaLocation": "schemas/crm-customer-v2.3.json",
+    "schemaValidation": {
+      "enabled": true,
+      "strict": false,
+      "allowAdditionalFields": true
+    }
+  },
+  "mapping": {
+    "schemaMapping": "crm-to-canonical-v1.2",
+    "mappingVersion": "1.2.0",
+    "mappingLocation": "mappings/crm-to-canonical-v1.2.json"
+  },
+  "transformation": {
+    "transformationRules": "crm-customer-transformations-v1",
+    "rulesVersion": "1.0.0",
+    "rulesLocation": "rules/crm-customer-transformations-v1.json"
+  },
+  "schedule": {
+    "enabled": true,
+    "type": "cron",
+    "expression": "0 */6 * * *",
+    "timezone": "UTC",
+    "description": "Run every 6 hours",
+    "incrementalSync": {
+      "enabled": true,
+      "timestampField": "updatedSince",
+      "initialLoadDate": "2025-01-01T00:00:00Z"
+    }
+  },
+  "monitoring": {
+    "healthCheck": {
+      "enabled": true,
+      "endpoint": "/health",
+      "interval": 60000,
+      "timeout": 5000,
+      "expectedStatus": 200
+    },
+    "metrics": {
+      "enabled": true,
+      "collectInterval": 60000,
+      "metrics": [
+        "request_count",
+        "request_duration",
+        "error_rate",
+        "success_rate",
+        "data_volume",
+        "records_processed"
+      ]
+    },
+    "logging": {
+      "level": "info",
+      "includeRequestBody": false,
+      "includeResponseBody": false,
+      "logSuccessfulRequests": false,
+      "logFailedRequests": true
+    },
+    "alerting": {
+      "enabled": true,
+      "thresholds": {
+        "errorRate": {
+          "warning": 0.05,
+          "critical": 0.10
+        },
+        "responseTime": {
+          "warning": 5000,
+          "critical": 10000
+        },
+        "availability": {
+          "warning": 0.95,
+          "critical": 0.90
+        }
+      },
+      "notifications": {
+        "email": ["data-team@example.com"],
+        "slack": {
+          "webhook": "${SLACK_WEBHOOK_URL}",
+          "channel": "#data-alerts"
+        }
+      }
+    }
+  },
+  "dataQuality": {
+    "validation": {
+      "enabled": true,
+      "rejectInvalidRecords": false,
+      "quarantineInvalidRecords": true,
+      "validationRules": [
+        "required-fields",
+        "data-types",
+        "format-validation"
+      ]
+    },
+    "deduplication": {
+      "enabled": true,
+      "strategy": "source-id",
+      "fields": ["customer_id"]
+    },
+    "qualityMetrics": {
+      "enabled": true,
+      "calculateCompleteness": true,
+      "calculateAccuracy": true,
+      "calculateConsistency": true
+    }
+  },
+  "security": {
+    "encryptInTransit": true,
+    "encryptAtRest": false,
+    "tlsVersion": "1.2",
+    "certificateValidation": true,
+    "secretsProvider": "aws-secrets-manager",
+    "secretsPath": "data-integration/providers/crm-api",
+    "dataClassification": "confidential",
+    "piiFields": [
+      "email_address",
+      "phone_number",
+      "birth_date",
+      "primary_address"
+    ]
+  },
+  "performance": {
+    "batchSize": 100,
+    "parallelRequests": 5,
+    "caching": {
+      "enabled": true,
+      "ttl": 3600,
+      "maxSize": 1000,
+      "strategy": "lru"
+    },
+    "compression": {
+      "enabled": true,
+      "algorithm": "gzip"
+    }
+  },
+  "metadata": {
+    "owner": "data-engineering-team",
+    "contactEmail": "data-team@example.com",
+    "documentation": "https://docs.example.com/providers/crm-api",
+    "sla": {
+      "availability": 0.99,
+      "responseTime": 2000,
+      "dataFreshness": 21600
+    },
+    "tags": [
+      "crm",
+      "customer-data",
+      "production",
+      "high-priority"
+    ],
+    "createdAt": "2025-09-01T10:00:00Z",
+    "createdBy": "data-architect",
+    "lastModifiedAt": "2025-10-20T15:30:00Z",
+    "lastModifiedBy": "data-engineer",
+    "status": "active"
+  }
+}

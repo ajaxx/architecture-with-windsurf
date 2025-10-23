@@ -1,0 +1,345 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "canonical-v1",
+  "version": "1.0.0",
+  "description": "Canonical data model for common data integration layer",
+  "domains": {
+    "customer": {
+      "description": "Customer domain - represents individuals or organizations",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "description": "Unique customer identifier",
+          "constraints": {
+            "pattern": "^CUST-[0-9]{8}$"
+          }
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "required": true,
+          "description": "Customer email address",
+          "constraints": {
+            "maxLength": 255
+          }
+        },
+        "fullName": {
+          "type": "string",
+          "required": true,
+          "description": "Customer full name",
+          "constraints": {
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "phone": {
+          "type": "string",
+          "format": "phone",
+          "required": false,
+          "description": "Customer phone number in E.164 format",
+          "constraints": {
+            "pattern": "^\\+[1-9]\\d{1,14}$"
+          }
+        },
+        "dateOfBirth": {
+          "type": "date",
+          "required": false,
+          "description": "Customer date of birth"
+        },
+        "address": {
+          "type": "object",
+          "required": false,
+          "description": "Customer primary address",
+          "properties": {
+            "street": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "city": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "state": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "postalCode": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "country": {
+              "type": "string",
+              "format": "iso-3166-alpha-2",
+              "description": "ISO 3166-1 alpha-2 country code"
+            }
+          }
+        },
+        "customerType": {
+          "type": "enum",
+          "values": ["individual", "business"],
+          "required": true,
+          "description": "Type of customer"
+        },
+        "status": {
+          "type": "enum",
+          "values": ["active", "inactive", "suspended"],
+          "required": true,
+          "description": "Customer account status"
+        },
+        "createdAt": {
+          "type": "datetime",
+          "required": true,
+          "description": "Customer record creation timestamp"
+        },
+        "updatedAt": {
+          "type": "datetime",
+          "required": true,
+          "description": "Customer record last update timestamp"
+        }
+      },
+      "relationships": {
+        "orders": {
+          "type": "one-to-many",
+          "targetDomain": "order",
+          "targetField": "customerId"
+        }
+      }
+    },
+    "order": {
+      "description": "Order domain - represents customer orders",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "description": "Unique order identifier",
+          "constraints": {
+            "pattern": "^ORD-[0-9]{10}$"
+          }
+        },
+        "customerId": {
+          "type": "string",
+          "required": true,
+          "description": "Reference to customer",
+          "constraints": {
+            "pattern": "^CUST-[0-9]{8}$"
+          }
+        },
+        "orderDate": {
+          "type": "datetime",
+          "required": true,
+          "description": "Order placement timestamp"
+        },
+        "status": {
+          "type": "enum",
+          "values": ["pending", "processing", "shipped", "delivered", "cancelled", "returned"],
+          "required": true,
+          "description": "Current order status"
+        },
+        "totalAmount": {
+          "type": "decimal",
+          "precision": 2,
+          "required": true,
+          "description": "Total order amount",
+          "constraints": {
+            "minimum": 0
+          }
+        },
+        "currency": {
+          "type": "string",
+          "format": "iso-4217",
+          "required": true,
+          "description": "Currency code (ISO 4217)",
+          "constraints": {
+            "pattern": "^[A-Z]{3}$"
+          }
+        },
+        "shippingAddress": {
+          "type": "object",
+          "required": true,
+          "description": "Shipping address for the order",
+          "properties": {
+            "street": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "city": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "state": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "postalCode": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "country": {
+              "type": "string",
+              "format": "iso-3166-alpha-2"
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "required": true,
+          "description": "Order line items",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": {
+                "type": "string",
+                "required": true,
+                "pattern": "^PROD-[0-9]{8}$"
+              },
+              "productName": {
+                "type": "string",
+                "required": true,
+                "maxLength": 200
+              },
+              "quantity": {
+                "type": "integer",
+                "required": true,
+                "minimum": 1
+              },
+              "unitPrice": {
+                "type": "decimal",
+                "precision": 2,
+                "required": true,
+                "minimum": 0
+              },
+              "totalPrice": {
+                "type": "decimal",
+                "precision": 2,
+                "required": true,
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "paymentMethod": {
+          "type": "enum",
+          "values": ["credit_card", "debit_card", "paypal", "bank_transfer", "cash"],
+          "required": true,
+          "description": "Payment method used"
+        },
+        "createdAt": {
+          "type": "datetime",
+          "required": true,
+          "description": "Order record creation timestamp"
+        },
+        "updatedAt": {
+          "type": "datetime",
+          "required": true,
+          "description": "Order record last update timestamp"
+        }
+      },
+      "relationships": {
+        "customer": {
+          "type": "many-to-one",
+          "targetDomain": "customer",
+          "targetField": "id"
+        },
+        "products": {
+          "type": "many-to-many",
+          "targetDomain": "product",
+          "targetField": "id",
+          "through": "items.productId"
+        }
+      }
+    },
+    "product": {
+      "description": "Product domain - represents items available for purchase",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "description": "Unique product identifier",
+          "constraints": {
+            "pattern": "^PROD-[0-9]{8}$"
+          }
+        },
+        "sku": {
+          "type": "string",
+          "required": true,
+          "description": "Stock keeping unit",
+          "constraints": {
+            "maxLength": 50
+          }
+        },
+        "name": {
+          "type": "string",
+          "required": true,
+          "description": "Product name",
+          "constraints": {
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "description": {
+          "type": "string",
+          "required": false,
+          "description": "Product description",
+          "constraints": {
+            "maxLength": 2000
+          }
+        },
+        "category": {
+          "type": "string",
+          "required": true,
+          "description": "Product category",
+          "constraints": {
+            "maxLength": 100
+          }
+        },
+        "price": {
+          "type": "decimal",
+          "precision": 2,
+          "required": true,
+          "description": "Product price",
+          "constraints": {
+            "minimum": 0
+          }
+        },
+        "currency": {
+          "type": "string",
+          "format": "iso-4217",
+          "required": true,
+          "description": "Currency code (ISO 4217)"
+        },
+        "stockQuantity": {
+          "type": "integer",
+          "required": true,
+          "description": "Available stock quantity",
+          "constraints": {
+            "minimum": 0
+          }
+        },
+        "status": {
+          "type": "enum",
+          "values": ["active", "discontinued", "out_of_stock"],
+          "required": true,
+          "description": "Product status"
+        },
+        "createdAt": {
+          "type": "datetime",
+          "required": true,
+          "description": "Product record creation timestamp"
+        },
+        "updatedAt": {
+          "type": "datetime",
+          "required": true,
+          "description": "Product record last update timestamp"
+        }
+      }
+    }
+  },
+  "metadata": {
+    "createdAt": "2025-10-21T21:47:00Z",
+    "createdBy": "architecture-team",
+    "lastModified": "2025-10-21T21:47:00Z",
+    "modifiedBy": "architecture-team"
+  }
+}

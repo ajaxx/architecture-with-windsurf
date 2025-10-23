@@ -1,0 +1,265 @@
+{
+  "ruleSetId": "crm-customer-transformations-v1",
+  "ruleSetName": "CRM Customer Transformation Rules",
+  "version": "1.0.0",
+  "targetDomain": "customer",
+  "description": "Transformation rules for normalizing CRM customer data to canonical format",
+  "rules": [
+    {
+      "ruleId": "transform-001",
+      "ruleName": "Normalize Email",
+      "field": "customer.email",
+      "type": "normalize",
+      "operation": "lowercase",
+      "priority": 1,
+      "enabled": true,
+      "description": "Convert email to lowercase for consistency"
+    },
+    {
+      "ruleId": "transform-002",
+      "ruleName": "Trim Whitespace",
+      "field": "customer.fullName",
+      "type": "normalize",
+      "operation": "trim",
+      "params": {
+        "trimType": "both",
+        "collapseInternal": true
+      },
+      "priority": 2,
+      "enabled": true,
+      "description": "Remove leading/trailing whitespace and collapse internal spaces"
+    },
+    {
+      "ruleId": "transform-003",
+      "ruleName": "Format Phone Number",
+      "field": "customer.phone",
+      "type": "normalize",
+      "operation": "formatPhone",
+      "params": {
+        "format": "E.164",
+        "defaultCountryCode": "+1",
+        "removeNonDigits": true
+      },
+      "priority": 3,
+      "enabled": true,
+      "description": "Standardize phone number to E.164 format"
+    },
+    {
+      "ruleId": "transform-004",
+      "ruleName": "Validate and Normalize Country Code",
+      "field": "customer.address.country",
+      "type": "normalize",
+      "operation": "normalizeCountryCode",
+      "params": {
+        "targetFormat": "ISO-3166-alpha-2",
+        "sourceFormats": ["ISO-3166-alpha-2", "ISO-3166-alpha-3", "country-name"]
+      },
+      "priority": 4,
+      "enabled": true,
+      "description": "Convert country identifiers to ISO-3166 alpha-2 format"
+    },
+    {
+      "ruleId": "transform-005",
+      "ruleName": "Standardize Postal Code",
+      "field": "customer.address.postalCode",
+      "type": "normalize",
+      "operation": "formatPostalCode",
+      "params": {
+        "removeSpaces": false,
+        "uppercase": true,
+        "countryField": "customer.address.country"
+      },
+      "priority": 5,
+      "enabled": true,
+      "description": "Format postal code according to country standards"
+    },
+    {
+      "ruleId": "transform-006",
+      "ruleName": "Parse Date of Birth",
+      "field": "customer.dateOfBirth",
+      "type": "convert",
+      "operation": "parseDate",
+      "params": {
+        "sourceFormats": ["MM/DD/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"],
+        "targetFormat": "YYYY-MM-DD",
+        "strict": false
+      },
+      "priority": 6,
+      "enabled": true,
+      "description": "Parse various date formats to ISO 8601 date"
+    },
+    {
+      "ruleId": "transform-007",
+      "ruleName": "Calculate Age",
+      "field": "customer.age",
+      "type": "calculate",
+      "operation": "calculateAge",
+      "params": {
+        "dateField": "customer.dateOfBirth",
+        "referenceDate": "now"
+      },
+      "dependencies": ["customer.dateOfBirth"],
+      "priority": 7,
+      "enabled": false,
+      "description": "Calculate customer age from date of birth (optional enrichment)"
+    },
+    {
+      "ruleId": "transform-008",
+      "ruleName": "Validate Email Format",
+      "field": "customer.email",
+      "type": "validation",
+      "operation": "validateEmail",
+      "params": {
+        "allowInternational": true,
+        "checkDNS": false
+      },
+      "priority": 10,
+      "enabled": true,
+      "onFailure": "reject",
+      "description": "Validate email address format"
+    },
+    {
+      "ruleId": "transform-009",
+      "ruleName": "Validate Required Fields",
+      "field": "*",
+      "type": "validation",
+      "operation": "validateRequired",
+      "params": {
+        "requiredFields": [
+          "customer.id",
+          "customer.email",
+          "customer.fullName",
+          "customer.customerType",
+          "customer.status"
+        ]
+      },
+      "priority": 11,
+      "enabled": true,
+      "onFailure": "reject",
+      "description": "Ensure all required fields are present"
+    },
+    {
+      "ruleId": "transform-010",
+      "ruleName": "Enrich with Geocoding",
+      "field": "customer.address.coordinates",
+      "type": "enrichment",
+      "operation": "geocode",
+      "params": {
+        "addressFields": [
+          "customer.address.street",
+          "customer.address.city",
+          "customer.address.state",
+          "customer.address.postalCode",
+          "customer.address.country"
+        ],
+        "provider": "google-maps",
+        "cacheResults": true
+      },
+      "dependencies": ["customer.address"],
+      "priority": 20,
+      "enabled": false,
+      "description": "Add geographic coordinates to address (optional enrichment)"
+    },
+    {
+      "ruleId": "transform-011",
+      "ruleName": "Mask Sensitive Data",
+      "field": "customer.phone",
+      "type": "security",
+      "operation": "mask",
+      "params": {
+        "maskType": "partial",
+        "visibleDigits": 4,
+        "maskChar": "*",
+        "position": "start"
+      },
+      "priority": 30,
+      "enabled": false,
+      "description": "Mask phone number for privacy (applied based on access level)"
+    },
+    {
+      "ruleId": "transform-012",
+      "ruleName": "Data Quality Score",
+      "field": "customer.qualityScore",
+      "type": "calculate",
+      "operation": "calculateQualityScore",
+      "params": {
+        "factors": [
+          {
+            "field": "customer.email",
+            "weight": 0.3,
+            "criteria": "isValid"
+          },
+          {
+            "field": "customer.phone",
+            "weight": 0.2,
+            "criteria": "isPresent"
+          },
+          {
+            "field": "customer.address",
+            "weight": 0.3,
+            "criteria": "isComplete"
+          },
+          {
+            "field": "customer.dateOfBirth",
+            "weight": 0.2,
+            "criteria": "isPresent"
+          }
+        ]
+      },
+      "priority": 40,
+      "enabled": true,
+      "description": "Calculate overall data quality score"
+    }
+  ],
+  "ruleGroups": [
+    {
+      "groupId": "normalization",
+      "groupName": "Normalization Rules",
+      "ruleIds": ["transform-001", "transform-002", "transform-003", "transform-004", "transform-005"],
+      "executionOrder": "sequential",
+      "description": "Rules for normalizing data formats"
+    },
+    {
+      "groupId": "validation",
+      "groupName": "Validation Rules",
+      "ruleIds": ["transform-008", "transform-009"],
+      "executionOrder": "parallel",
+      "description": "Rules for validating data quality"
+    },
+    {
+      "groupId": "enrichment",
+      "groupName": "Enrichment Rules",
+      "ruleIds": ["transform-007", "transform-010", "transform-012"],
+      "executionOrder": "parallel",
+      "optional": true,
+      "description": "Optional rules for data enrichment"
+    }
+  ],
+  "executionPolicy": {
+    "executionOrder": "priority-ascending",
+    "stopOnError": false,
+    "collectErrors": true,
+    "maxRetries": 3,
+    "retryDelay": 1000,
+    "timeout": 30000
+  },
+  "errorHandling": {
+    "onValidationFailure": "reject",
+    "onTransformationFailure": "log-and-continue",
+    "onEnrichmentFailure": "log-and-continue",
+    "errorNotification": {
+      "enabled": true,
+      "threshold": 0.05,
+      "recipients": ["data-team@example.com"]
+    }
+  },
+  "metadata": {
+    "createdBy": "data-engineer",
+    "createdAt": "2025-09-20T09:00:00Z",
+    "lastModifiedBy": "data-engineer",
+    "lastModifiedAt": "2025-10-15T16:45:00Z",
+    "status": "active",
+    "testCoverage": 0.92,
+    "documentation": "https://docs.example.com/transformation-rules/crm-customer"
+  }
+}
